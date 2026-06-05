@@ -1,0 +1,13 @@
+# Keep the build context small and the image clean.
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+.env
+*.sqlite3
+.git/
+.mypy_cache/
+.ruff_cache/
+tests/
