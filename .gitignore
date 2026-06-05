@@ -1,0 +1,65 @@
+# --- Secrets ---
+.env
+*.env.local
+# Google Cloud Vision service account key (for Soil Health Card OCR)
+backend/google-vision-key.json
+google-vision-key.json
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Node / JS (mobile + dashboard) ---
+node_modules/
+.expo/
+.next/
+dist/
+build/
+npm-debug.log*
+
+# --- ML model artifacts (use git-lfs for these) ---
+backend/app/ml/models/*.tflite
+backend/app/ml/models/*.onnx
+backend/app/ml/models/*.h5
+
+# --- Large downloaded HF model (re-download, do not commit: >100MB) ---
+backend/models/
+
+# --- Runtime upload data ---
+backend/data/uploads/
+
+# --- Local commit-batching helper scripts (not part of the project) ---
+.commit-plan/
+
+# --- Internal docs and specs (kept local, not pushed) ---
+docs/
+specs/
+
+# --- Claude Code project guide (kept local, not pushed) ---
+CLAUDE.md
+
+# --- Personal scratch run-notes (kept local, not pushed) ---
+start.md
+
+# --- Markdown policy (only README.md files are allowed to be committed) ---
+*.md
+# Allow ONLY the root README (no other markdown anywhere).
+!README.md
+!readme.md
+
+# --- Editors / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# --- Docker / data ---
+*.log
