@@ -1,0 +1,103 @@
+# Local development stack for Krishi Mitra.
+# Start everything with:  docker compose up -d
+# All services run on CPU — no GPU required.
+
+services:
+  # FastAPI backend (the application itself).
+  backend:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    env_file: .env
+    depends_on:
+      - postgres
+      - neo4j
+      - redis
+      - chromadb
+    # Dev convenience: mount the source so code edits apply live, and run
+    # uvicorn with --reload so the server restarts on every change.
+    volumes:
+      - ./backend:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    restart: unless-stopped
+
+  # Celery worker — runs the actual background tasks (mandi fetch, weather
+  # alerts, scheme deadline reminders, crop calendar pushes). Reuses the
+  # backend image already built by the `backend` service (no rebuild).
+  celery_worker:
+    image: krishimitra-backend
+    env_file: .env
+    depends_on:
+      - backend       # ensures the image has been built
+      - postgres
+      - redis
+      - chromadb
+    volumes:
+      - ./backend:/app
+    command: celery -A app.tasks.celery_app worker --loglevel=info --concurrency=2
+    restart: unless-stopped
+
+  # Celery beat — the scheduler. Reads beat_schedule in celery_app.py and
+  # enqueues tasks at the cron times defined there (mandi refresh: 8 PM IST,
+  # weather alerts: every 3h, scheme deadlines: Mon 9 AM, etc.)
+  celery_beat:
+    image: krishimitra-backend
+    env_file: .env
+    depends_on:
+      - backend
+      - postgres
+      - redis
+    volumes:
+      - ./backend:/app
+    command: celery -A app.tasks.celery_app beat --loglevel=info
+    restart: unless-stopped
+
+  # PostgreSQL 16 with the PostGIS extension for geospatial queries.
+  postgres:
+    image: postgis/postgis:16-3.4
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: krishi_mitra
+      POSTGRES_USER: krishi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-localdev}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  # Neo4j 5 — the farmer knowledge graph (spec-03).
+  neo4j:
+    image: neo4j:5-community
+    ports:
+      - "7474:7474"   # Neo4j browser UI
+      - "7687:7687"   # Bolt protocol (app connections)
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-localdev}
+    volumes:
+      - neo4jdata:/data
+    restart: unless-stopped
+
+  # Redis — cache + Celery message broker.
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+
+  # ChromaDB — vector store for the RAG advisory engine (spec-05).
+  # Pinned to 0.5.x to match the chromadb Python client in requirements.txt
+  # (the "latest" image dropped the v1 API and breaks older clients).
+  # Exposed on host port 8001 to avoid clashing with the backend's 8000.
+  chromadb:
+    image: chromadb/chroma:0.5.20
+    ports:
+      - "8001:8000"
+    volumes:
+      - chromadata:/chroma/chroma
+    restart: unless-stopped
+
+# Named volumes keep data alive across container restarts.
+volumes:
+  pgdata:
+  neo4jdata:
+  chromadata:
